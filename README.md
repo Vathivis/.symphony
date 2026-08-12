@@ -1,133 +1,83 @@
-# Symphony .NET
+# .symphony
 
-This repository is a .NET implementation of [OpenAI's Symphony](https://github.com/openai/symphony), based on the upstream [SPEC.md](https://github.com/openai/symphony/blob/main/SPEC.md).
+.symphony is a .NET implementation of [OpenAI Symphony](https://github.com/openai/symphony).
 
-Symphony turns project work into isolated, autonomous implementation runs. It watches a Linear project for candidate issues, creates one workspace per issue, launches Codex in app-server mode inside that workspace, and keeps the issue moving until the work is ready for handoff.
+The implementation targets the pinned service specification in
+[`SPEC.md`](SPEC.md). It uses .NET 10, a long-running hosted service, a Linear
+tracker adapter, and the Codex app-server protocol. It also ships the optional
+loopback HTTP status extension.
 
-> [!WARNING]
-> This is prototype orchestration software intended for trusted environments and evaluation.
-
-## How it works
-
-1. Polls Linear for candidate work.
-2. Creates an isolated workspace per issue.
-3. Launches `codex app-server` inside the workspace.
-4. Renders a workflow prompt from `WORKFLOW.md`.
-5. Keeps working the issue until it reaches a handoff point or leaves the active states.
-
-If a claimed issue moves into a terminal state, Symphony stops the active worker and cleans up the matching workspace.
+The automated conformance suite is implemented. The credentialed real
+integration profile is separate and must pass on the target deployment before
+production use.
 
 ## Requirements
 
-- .NET 10 SDK
-- A valid `codex` installation with app-server support
-- Access to a Linear workspace and project
-- Git and any repository-specific tools your workflow hooks require
+- .NET SDK 10.0.300 or a compatible .NET 10 feature-band SDK
+- `bash` on `PATH`
+- Codex CLI with an app-server protocol compatible with `codex-cli 0.146.1`
+- A Linear API key and project slug
 
-## How to use it
+On Windows, `bash` normally comes from WSL. .symphony maps each Windows
+workspace path to the path reported by that bash environment before it sends
+the path to Codex.
 
-1. Make sure your repository is set up to work well with agents.
-2. Create a local `WORKFLOW.md` from the checked-in example:
+## Build and test
+
+```text
+dotnet restore Symphony.slnx
+dotnet build Symphony.slnx --configuration Release --no-restore
+dotnet test Symphony.slnx --configuration Release --no-build
+```
+
+## Run
+
+Copy [`WORKFLOW.md.example`](WORKFLOW.md.example) to `WORKFLOW.md`, edit the
+project scope, and set the tracker secret in the host environment.
+
+PowerShell:
 
 ```powershell
-Copy-Item WORKFLOW.md.example WORKFLOW.md
+$env:LINEAR_API_KEY = "lin_api_..."
+dotnet run --project src/Symphony/Symphony.csproj -- WORKFLOW.md
 ```
 
-3. Edit `WORKFLOW.md` with your real Linear API key, project slug, workspace bootstrap hooks, and prompt template.
-4. Start Symphony from the repository root:
+The workflow path is optional. The default is `./WORKFLOW.md`. Use `--port` to
+enable the optional loopback status server. A CLI port overrides `server.port`
+from the workflow.
 
-```powershell
-dotnet run --project .\Symphony.csproj
+```text
+dotnet run --project src/Symphony/Symphony.csproj -- WORKFLOW.md --port 8080
 ```
 
-5. Optionally point Symphony at a different workflow file:
+The status API then provides:
 
-```powershell
-dotnet run --project .\Symphony.csproj -- .\path\to\WORKFLOW.md
-```
+- `GET /`
+- `GET /api/v1/state`
+- `GET /api/v1/{issue_identifier}`
+- `POST /api/v1/refresh`
 
-6. Optionally override the HTTP port from the command line:
+## Documentation
 
-```powershell
-dotnet run --project .\Symphony.csproj -- --port 5050
-```
+- [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md): workflow schema, defaults,
+  reload behavior, CLI, and status API
+- [`docs/TRACKER-LINEAR.md`](docs/TRACKER-LINEAR.md): exact Linear adapter
+  profile and error mapping
+- [`docs/CODEX.md`](docs/CODEX.md): targeted app-server protocol and runtime
+  policy
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): components, lifecycle, and
+  recovery model
+- [`docs/CONFORMANCE.md`](docs/CONFORMANCE.md): test coverage and extension
+  status
+- [`SECURITY.md`](SECURITY.md): trust boundary and deployment controls
 
-If no workflow path is passed, Symphony defaults to `./WORKFLOW.md` in the current working directory.
+The checked-in specification is pinned to an upstream revision. See
+[`UPSTREAM.md`](UPSTREAM.md) for its source and update procedure.
 
-## Workflow configuration
+## License and attribution
 
-`WORKFLOW.md` uses YAML front matter for runtime settings and a Markdown body for the Codex prompt template.
+This repository is licensed under the [Apache License 2.0](LICENSE). Upstream
+attribution is in [`NOTICE`](NOTICE).
 
-The repository tracks `WORKFLOW.md.example` and ignores `WORKFLOW.md`, so you can keep real local secrets and project identifiers out of Git.
-
-Minimal example:
-
-```md
----
-tracker:
-  kind: linear
-  endpoint: https://api.linear.app/graphql
-  api_key: lin_api_...
-  project_slug: your-linear-project-slug
-workspace:
-  root: ./workspaces
-hooks:
-  after_create: |
-    git clone git@github.com:your-org/your-repo.git .
-codex:
-  command: codex app-server
-server:
-  port: 0
----
-# Symphony Workflow
-
-You are working on Linear issue `{{ issue.identifier }}`: `{{ issue.title }}`.
-
-Issue description:
-
-{{ issue.description }}
-```
-
-Notes:
-
-- `tracker.kind` currently supports `linear`.
-- `tracker.project_slug` maps to the Linear project `slugId`.
-- `server.port` enables the optional web UI and JSON API. `0` asks the OS for an ephemeral port.
-- Most changes to `WORKFLOW.md` are reloaded automatically while the service is running.
-- If startup loading fails, Symphony exits with a typed configuration error.
-
-## Web dashboard and API
-
-When `server.port` is set in `WORKFLOW.md`, or a port is supplied with `--port`, Symphony starts a local ASP.NET Core server.
-
-Available routes:
-
-- `/` for the Blazor dashboard
-- `/api/v1/state` for the full orchestrator snapshot
-- `/api/v1/{issueIdentifier}` for one tracked issue snapshot
-- `/api/v1/refresh` to trigger a refresh pass
-
-## Project layout
-
-- `Program.cs`: application entry point and DI setup
-- `Configuration/`: workflow loading, parsing, and hot reload
-- `Tracker/`: Linear integration
-- `Orchestration/`: polling and worker lifecycle
-- `Workspace/`: per-issue workspace management
-- `Web/`: HTTP API mappings
-- `Components/`: Blazor UI
-- `Symphony.Tests/`: unit tests
-
-## Testing
-
-Run the test suite with:
-
-```powershell
-dotnet test .\Symphony.slnx
-```
-
-## Upstream references
-
-- [OpenAI Symphony repository](https://github.com/openai/symphony)
-- [OpenAI Symphony spec](https://github.com/openai/symphony/blob/main/SPEC.md)
-- [OpenAI Symphony Elixir README](https://github.com/openai/symphony/blob/main/elixir/README.md)
+.symphony is not an official OpenAI project, and no affiliation or endorsement
+is claimed.

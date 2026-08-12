@@ -1,48 +1,62 @@
 ---
 tracker:
   kind: linear
-  endpoint: https://api.linear.app/graphql
-  api_key: $LINEAR_API_KEY
-  project_slug: $LINEAR_PROJECT_SLUG
+  provider:
+    project_slug: your-linear-project-slug
+    api_key: $LINEAR_API_KEY
+    page_size: 50
+    timeout_ms: 30000
+  required_labels:
+    - symphony
   active_states:
     - Todo
     - In Progress
   terminal_states:
+    - Done
     - Closed
     - Cancelled
-    - Canceled
-    - Duplicate
-    - Done
+
 polling:
   interval_ms: 30000
+
 workspace:
   root: ./workspaces
+
 hooks:
+  after_create: null
+  before_run: null
+  after_run: null
+  before_remove: null
   timeout_ms: 60000
+
 agent:
   max_concurrent_agents: 10
   max_turns: 20
   max_retry_backoff_ms: 300000
+  max_concurrent_agents_by_state: {}
+
 codex:
   command: codex app-server
   approval_policy: never
-  thread_sandbox: danger-full-access
-  turn_sandbox_policy:
-    type: dangerFullAccess
+  thread_sandbox: workspace-write
+  turn_timeout_ms: 3600000
+  read_timeout_ms: 5000
+  stall_timeout_ms: 300000
+
+# Remove this section to disable the optional HTTP status server.
 server:
-  port: 0
+  port: 8080
 ---
-# Symphony Workflow
+Work on issue {{ issue.identifier }}: {{ issue.title }}
 
-You are working on Linear issue `{{ issue.identifier }}`: `{{ issue.title }}`.
-
-Repository workflow contract:
-
-- Work only inside the assigned workspace.
-- Inspect the issue description and current repository state before making changes.
-- Run relevant validation before finishing.
-- Stop when the issue is no longer in an active state or when the work is ready for the workflow-defined handoff.
-
-Issue description:
-
+State: {{ issue.state }}
+URL: {{ issue.url }}
+Description:
 {{ issue.description }}
+
+{% if attempt %}
+This is retry attempt {{ attempt }}. Continue from the existing workspace.
+{% endif %}
+
+Finish the requested work in the current workspace. Re-check the tracker state
+before you conclude the turn.

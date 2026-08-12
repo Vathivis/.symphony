@@ -1,6 +1,37 @@
+# .NET build output
+**/bin/
+**/obj/
+artifacts/
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+coverage.*
+
+# IDE and editor state
 .vs/
-[Bb]in/
-[Oo]bj/
-[Tt]est[Rr]esults/
+.idea/
+.vscode/
+*.suo
 *.user
+*.userosscache
+*.sln.docstates
+
+# Local workflow configuration and secrets
 WORKFLOW.md
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+secrets/
+
+# Symphony runtime data
+logs/
+workspaces/
+*.log
+*.pid
+
+# Operating-system files
+.DS_Store
+Thumbs.db
+Desktop.ini

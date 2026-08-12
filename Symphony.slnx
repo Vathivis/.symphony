@@ -1,4 +1,8 @@
 <Solution>
-  <Project Path="Symphony.csproj" />
-  <Project Path="Symphony.Tests/Symphony.Tests.csproj" />
+  <Folder Name="/src/">
+    <Project Path="src/Symphony/Symphony.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Symphony.Tests/Symphony.Tests.csproj" />
+  </Folder>
 </Solution>

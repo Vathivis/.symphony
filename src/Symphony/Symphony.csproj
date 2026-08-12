@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<AssemblyName>Symphony</AssemblyName>
+		<RootNamespace>Symphony</RootNamespace>
+	</PropertyGroup>
+	<ItemGroup>
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+		<PackageReference Include="Scriban" />
+		<PackageReference Include="YamlDotNet" />
+	</ItemGroup>
+</Project>
